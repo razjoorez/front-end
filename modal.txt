@@ -1,0 +1,99 @@
+What are modals or modal dialogs?
+Imagine you're browsing a website, and suddenly a small window appears that
+demands your immediate attention. You must interact with it (like clicking
+"OK" or "Close") before you can continue exploring the main page. That's
+what we call a modal dialog.
+
+By contrast, a non-modal dialog is more like a subtle notification that pops
+up but doesn't stop you from doing what you're doing. You can keep
+interacting with the page even while it's there.
+
+For keyboard users and those relying on screen readers, modal dialogs can be
+a challenge. It's important that the website smoothly guides them to the
+pop-up, and that keyboard focus stays inside the dialog. The goal is for
+users to always know where they are and how to move around without feeling
+disoriented.
+
+How can you test if a modal is accessible?
+If the thought of opening a screen reader has you running to the hills, you
+can still test whether a modal is accessible using only your keyboard.
+
+1. Do you get trapped within the modal when pressing the tab key?
+Open the modal and press Tab repeatedly. Focus should cycle only through
+interactive elements (buttons, links, form fields) within the modal and
+should not escape to the content behind it.
+
+2. Where is the initial focus when the modal is first revealed?
+When the modal opens, observe where keyboard focus lands. Focus should
+automatically shift to a logical element within the modal, such as the
+first interactive element (typically the "Close" button) or the modal's
+title (if made focusable with tabindex="-1"). Focus should not remain on
+the trigger element, nor land on an element out of view.
+
+3. Is the focus reversed when using Shift + Tab?
+While focus is inside the modal, press Shift+Tab repeatedly. Focus should
+stay confined within the modal and cycle backward through interactive
+elements.
+
+4. What happens when you zoom to 200% and 400%?
+The modal should remain fully visible and usable, and its content should
+reflow appropriately without loss of information or functionality.
+
+5. Check for a visible focus indicator when tabbing between elements.
+There should be a clear, visible focus outline or style on the currently
+focused element.
+
+6. Is there a way to close the modal?
+When the modal opens, look for a button or link that closes it. Never trap
+a user within the modal without a mechanism to close it.
+
+7. Does pressing the Escape key close the modal?
+While the modal is open, press Escape — it should close the modal.
+
+8. Where does focus return when the modal is closed?
+Close the modal (via Escape or a Close button) and confirm that focus has
+returned to the element that originally triggered the modal.
+
+Techniques to create an accessible modal
+When implemented correctly with ARIA roles and attributes, overlays become
+seamless for everyone, including users relying on assistive technologies
+like screen readers.
+
+Essential ARIA Roles and Attributes
+ARIA (Accessible Rich Internet Applications) gives semantic meaning to HTML
+elements so assistive technologies can understand them. For accessible
+overlays, the following roles and attributes are key:
+
+role="dialog" or role="alertdialog"
+  Identifies the element as an interactive dialog. Use role="dialog" for
+  general dialogs (forms, settings) and role="alertdialog" for important,
+  time-sensitive information the user must immediately acknowledge.
+
+aria-modal="true"
+  Indicates that background content is inert while the dialog is open,
+  preventing users from accidentally navigating to background elements.
+
+aria-labelledby="[ID of the heading]"
+  Associates the dialog with a visible heading inside it. The screen reader
+  announces this heading when the dialog opens, providing context.
+
+aria-describedby="[ID of descriptive text]" (Optional but recommended)
+  Links the dialog to a paragraph with additional descriptive text, beyond
+  what the heading provides.
+
+aria-hidden="true" on background content
+  When the modal is open, all content outside it should have
+  aria-hidden="true". This hides background content from screen readers,
+  ensuring they don't navigate to irrelevant elements. Recommended for
+  broader browser/screen reader support, especially in older implementations
+  not using the native <dialog> element.
+
+Implementation steps
+How your modal looks is up to you; however, it is important to use correct
+HTML markup and JavaScript to reflect state changes when the user interacts
+with the modal.
+
+HTML Structure
+Create the basic HTML for your overlay. This typically includes a container
+for the overlay, a heading, the overlay content, and a close button. Ensure
+the heading is semantically correct.

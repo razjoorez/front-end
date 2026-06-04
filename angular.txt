@@ -1,0 +1,170 @@
+Quick reference — Angular Change Detection (OnPush)
+
+| Trigger                    | What happens                                          |
+|----------------------------|-------------------------------------------------------|
+| @Input() new reference     | Angular detects via ===, schedules check              |
+| async pipe emission        | Calls markForCheck() internally                       |
+| markForCheck()             | Marks component + ancestors, checks on next CD cycle  |
+| detectChanges()            | Synchronous CD on this component + children only      |
+| Mutating an object         | ❌ Nothing — OnPush won't see it                      |
+| DOM event (click, input)   | Triggers CD for that component and its ancestors      |
+
+
+
+Trigger 1 — Input reference change
+ts// ❌ This does NOT trigger OnPush — same object reference, mutated
+this.user.name = "Reza"; // mutating the object
+
+// ✅ This DOES trigger OnPush — new object reference
+this.user = { ...this.user, name: "Reza" };
+
+
+@Component({
+  selector: 'app-user-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<p>{{ user.name }}</p>`
+})
+export class UserCardComponent {
+  @Input() user: User;
+}
+
+// Parent template
+@Component({
+  template: `<app-user-card [user]="user" />`
+})
+export class ParentComponent {
+  user = { name: 'Ali' };
+
+  updateName() {
+    // ❌ OnPush child won't update — Angular sees same reference
+    this.user.name = 'Reza';
+
+    // ✅ OnPush child WILL update — new reference detected
+    this.user = { ...this.user, name: 'Reza' };
+  }
+}
+
+
+Why: OnPush uses === to compare incoming inputs. Same object in memory = no change detected.
+
+
+
+
+
+Trigger 2 — async pipe
+The async pipe is OnPush-aware. It calls markForCheck() internally when a new value arrives.
+ts@Component({
+  selector: 'app-notifications',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <!-- async pipe handles subscribe, unsubscribe, AND triggers CD automatically -->
+    <div *ngFor="let n of notifications$ | async">
+      {{ n.message }}
+    </div>
+  `
+})
+export class NotificationsComponent {
+  notifications$ = this.notificationService.getAll(); // Observable
+
+  constructor(private notificationService: NotificationService) {}
+}
+ts// Without async pipe — you'd have to do this manually
+export class NotificationsComponent implements OnInit {
+  notifications: Notification[] = [];
+
+  constructor(
+    private svc: NotificationService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit() {
+    this.svc.getAll().subscribe(data => {
+      this.notifications = data;
+      this.cdr.markForCheck(); // ← you're responsible for triggering CD
+    });
+  }
+}
+
+// async pipe does all of this for you ✅
+
+
+
+
+Trigger 3 — markForCheck() vs detectChanges()
+These are the two manual escape hatches on ChangeDetectorRef.
+ts@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<p>{{ status }}</p>`
+})
+export class StatusComponent implements OnInit {
+  status = 'idle';
+
+  constructor(
+    private cdr: ChangeDetectorRef,
+    private socket: WebSocketService
+  ) {}
+
+  ngOnInit() {
+    // Data arriving outside Angular's zone (websocket, setTimeout, third-party lib)
+    this.socket.onMessage(message => {
+      this.status = message.status;
+
+      // Which one do I call?
+    });
+  }
+}
+
+
+markForCheck() — schedules a future check
+tsthis.socket.onMessage(message => {
+  this.status = message.status;
+  this.cdr.markForCheck();
+  // "Hey Angular, next time you run change detection,
+  //  please check me and all my ancestors"
+  // Does NOT run CD immediately — waits for Angular's next CD cycle
+});
+markForCheck() marks a path from this component up to root:
+
+App  ← marked
+└── Dashboard  ← marked
+    └── StatusComponent  ← marked (this component)
+
+Next CD cycle → Angular walks down and checks marked components
+detectChanges() — runs CD immediately, right now
+tsthis.socket.onMessage(message => {
+  this.status = message.status;
+  this.cdr.detectChanges();
+  // Runs CD synchronously on THIS component and its children
+  // Does not affect ancestors
+  // Useful when you need the DOM updated immediately
+});
+
+Side by side
+ts// markForCheck()
+// - Marks component + ancestors as dirty
+// - CD runs on Angular's next tick (asynchronous)
+// - Use when: subscribing to observables manually, data from outside Zone
+// - Safer, more idiomatic Angular
+
+// detectChanges()
+// - Runs CD synchronously on this component + children only
+// - Immediate DOM update
+// - Use when: you need the update RIGHT NOW (e.g. before reading layout)
+// - Can cause performance issues if called too frequently
+
+
+
+
+
+
+/////              rxjs   ----------- /////////
+
+
+
+RxJS operators to nail:
+
+exhaustMap — ignores new emissions while current is active (good for login buttons)
+concatMap — queues, preserves order
+switchMap — cancels previous (good for search/typeahead)
+mergeMap — concurrent, no ordering
+Build a mental decision tree: which one when?
